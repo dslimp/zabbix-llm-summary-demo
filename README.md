@@ -9,7 +9,6 @@ Minimal standalone demo for the article flow:
 - Codex gathers current event context, recent history, peer events, global problems, and any read-only host diagnostics it needs
 - the runner writes one short summary back into the Zabbix problem update history
 
-This demo keeps delivery inside Zabbix. Slack is intentionally out of scope here.
 The goal is one short summary over the event that adds useful context instead of rephrasing the trigger.
 The demo skill lives in [`SKILL.md`](SKILL.md).
 
@@ -225,11 +224,6 @@ If you change bootstrap logic and need to re-apply hosts, items, triggers, media
 ```bash
 docker compose run --rm --build zabbix-bootstrap
 ```
-
-## Notes
-
-- This repository is a demo, not a production reference.
-- In production, the surrounding flow is usually different: separate event delivery, tighter SSH access, and infrastructure inventory as a source of truth.
 
 Stop and clean up:
 
