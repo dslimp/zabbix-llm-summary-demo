@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+state_file="/run/demo-cpu-burn.pids"
+
+if [ ! -s "${state_file}" ]; then
+    echo "cpu burn is not running"
+    exit 0
+fi
+
+while IFS= read -r pid; do
+    kill "${pid}" >/dev/null 2>&1 || true
+done <"${state_file}"
+
+rm -f "${state_file}"
+printf '%s cpu burn stopped\n' "$(date -u +%FT%TZ)" >>/var/log/demo/actions.log
+echo "stopped cpu burn"

@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+if pgrep -x zabbix_agent2 >/dev/null 2>&1; then
+    echo "zabbix_agent2 already running"
+    exit 0
+fi
+
+printf '%s zabbix_agent2 start requested\n' "$(date -u +%FT%TZ)" >>/var/log/demo/actions.log
+zabbix_agent2 -c /etc/zabbix/zabbix_agent2.conf >/dev/null 2>&1 &
+sleep 1
+
+if pgrep -x zabbix_agent2 >/dev/null 2>&1; then
+    echo "started zabbix_agent2"
+    exit 0
+fi
+
+echo "failed to start zabbix_agent2" >&2
+exit 1

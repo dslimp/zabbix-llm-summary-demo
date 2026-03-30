@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+megabytes="${1:-256}"
+duration="${2:-600}"
+pid_file="/run/demo-memory-hog.pid"
+
+if [ -s "${pid_file}" ] && kill -0 "$(cat "${pid_file}")" 2>/dev/null; then
+    echo "memory hog already running"
+    exit 0
+fi
+
+rm -f "${pid_file}"
+printf '%s memory hog start requested megabytes=%s duration=%ss\n' "$(date -u +%FT%TZ)" "${megabytes}" "${duration}" >>/var/log/demo/actions.log
+python3 /usr/local/bin/memory-hog.py "${megabytes}" "${duration}" >>/var/log/demo/memory-hog.log 2>&1 &
+pid=$!
+echo "${pid}" >"${pid_file}"
+sleep 1
+
+if kill -0 "${pid}" 2>/dev/null; then
+    echo "started memory hog ${megabytes}MB for ${duration}s"
+    exit 0
+fi
+
+rm -f "${pid_file}"
+echo "failed to start memory hog" >&2
+exit 1

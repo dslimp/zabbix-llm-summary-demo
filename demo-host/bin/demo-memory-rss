@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+
+pid_file="/run/demo-memory-hog.pid"
+
+if [ ! -s "${pid_file}" ]; then
+    echo 0
+    exit 0
+fi
+
+pid="$(cat "${pid_file}")"
+if ! kill -0 "${pid}" 2>/dev/null; then
+    echo 0
+    exit 0
+fi
+
+rss_kb="$(awk '/^VmRSS:/ {print $2; exit}' "/proc/${pid}/status" 2>/dev/null || true)"
+if [ -z "${rss_kb}" ]; then
+    echo 0
+    exit 0
+fi
+
+echo $((rss_kb / 1024))

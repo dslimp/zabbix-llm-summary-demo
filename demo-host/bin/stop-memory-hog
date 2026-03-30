@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+pid_file="/run/demo-memory-hog.pid"
+
+if [ ! -s "${pid_file}" ]; then
+    echo "memory hog is not running"
+    exit 0
+fi
+
+pid="$(cat "${pid_file}")"
+kill "${pid}" >/dev/null 2>&1 || true
+rm -f "${pid_file}"
+printf '%s memory hog stopped\n' "$(date -u +%FT%TZ)" >>/var/log/demo/actions.log
+echo "stopped memory hog"

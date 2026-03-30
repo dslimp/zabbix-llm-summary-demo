@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+if ! pgrep -x zabbix_agent2 >/dev/null 2>&1; then
+    echo "zabbix_agent2 is not running"
+    exit 0
+fi
+
+pkill -x zabbix_agent2 >/dev/null 2>&1 || true
+rm -f /run/zabbix_agent2.pid
+printf '%s zabbix_agent2 stopped manually\n' "$(date -u +%FT%TZ)" >>/var/log/demo/actions.log
+echo "stopped zabbix_agent2"

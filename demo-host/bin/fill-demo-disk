@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+megabytes="${1:-58}"
+target="/demo-fill/demo-fill.bin"
+
+mkdir -p /demo-fill
+rm -f "${target}"
+printf '%s disk fill requested megabytes=%s\n' "$(date -u +%FT%TZ)" "${megabytes}" >>/var/log/demo/actions.log
+
+dd if=/dev/zero of="${target}" bs=1M count="${megabytes}" >>/var/log/demo/disk.log 2>&1 || true
+sync
+df -h /demo-fill

@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+workers="${1:-2}"
+duration="${2:-600}"
+state_file="/run/demo-cpu-burn.pids"
+
+if [ -s "${state_file}" ]; then
+    while IFS= read -r pid; do
+        if kill -0 "${pid}" 2>/dev/null; then
+            echo "cpu burn already running"
+            exit 0
+        fi
+    done <"${state_file}"
+fi
+
+: >"${state_file}"
+i=0
+while [ "${i}" -lt "${workers}" ]; do
+    sh -c 'while :; do :; done' &
+    echo $! >>"${state_file}"
+    i=$((i + 1))
+done
+
+(
+    sleep "${duration}"
+    /usr/local/bin/stop-cpu-burn >/dev/null 2>&1 || true
+) &
+
+printf '%s cpu burn started workers=%s duration=%ss\n' "$(date -u +%FT%TZ)" "${workers}" "${duration}" >>/var/log/demo/actions.log
+echo "started cpu burn with ${workers} workers for ${duration}s"

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+if pgrep -x nginx >/dev/null 2>&1; then
+    nginx -s quit >/dev/null 2>&1 || pkill -x nginx >/dev/null 2>&1 || true
+    sleep 1
+    pkill -x nginx >/dev/null 2>&1 || true
+    printf '%s nginx stopped manually\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>/var/log/demo/actions.log
+    exit 0
+fi
+
+printf '%s nginx already stopped\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>/var/log/demo/actions.log

@@ -1,0 +1,192 @@
+name: zabbix-llm-summary-demo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zabbix}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  zabbix-server:
+    build:
+      context: ./zabbix-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_SERVER_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zabbix}
+      ZBX_CACHE_SIZE: 128M
+      ZBX_STARTPOLLERS: 10
+      ZBX_STARTPINGERS: 4
+      DEMO_ZABBIX_API_URL: http://zabbix-web:8080/api_jsonrpc.php
+      DEMO_ZABBIX_API_USER: Admin
+      DEMO_ZABBIX_API_PASSWORD: zabbix
+      DEMO_SSH_USER: ${DEMO_SSH_USER:-demo}
+      DEMO_SSH_PASSWORD: ${DEMO_SSH_PASSWORD:-demo}
+      DEMO_CODEX_HOME: ${DEMO_CODEX_HOME:-}
+      CODEX_MODEL: ${CODEX_MODEL:-}
+      CODEX_REASONING_EFFORT: ${CODEX_REASONING_EFFORT:-xhigh}
+    ports:
+      - "10051:10051"
+    volumes:
+      - ./zabbix-server/alertscripts:/usr/lib/zabbix/alertscripts
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0-latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      zabbix-server:
+        condition: service_started
+    environment:
+      DB_SERVER_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-zabbix}
+      POSTGRES_USER: ${POSTGRES_USER:-zabbix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-zabbix}
+      ZBX_SERVER_HOST: zabbix-server
+      PHP_TZ: ${PHP_TZ:-Europe/Moscow}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "8080:8080"
+
+  demo-host-cpu:
+    build:
+      context: ./demo-host
+    restart: unless-stopped
+    hostname: demo-host-cpu
+    environment:
+      DEMO_ROLE: cpu
+      DEMO_SSH_USER: ${DEMO_SSH_USER:-demo}
+      DEMO_SSH_PASSWORD: ${DEMO_SSH_PASSWORD:-demo}
+      ZBX_HOSTNAME: demo-host-cpu
+      ZBX_SERVER_HOST: zabbix-server
+    depends_on:
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "2201:22"
+
+  demo-host-agent:
+    build:
+      context: ./demo-host
+    restart: unless-stopped
+    hostname: demo-host-agent
+    environment:
+      DEMO_ROLE: agent
+      DEMO_SSH_USER: ${DEMO_SSH_USER:-demo}
+      DEMO_SSH_PASSWORD: ${DEMO_SSH_PASSWORD:-demo}
+      ZBX_HOSTNAME: demo-host-agent
+      ZBX_SERVER_HOST: zabbix-server
+    depends_on:
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "2202:22"
+
+  demo-host-nginx:
+    build:
+      context: ./demo-host
+    restart: unless-stopped
+    hostname: demo-host-nginx
+    environment:
+      DEMO_ROLE: nginx
+      DEMO_SSH_USER: ${DEMO_SSH_USER:-demo}
+      DEMO_SSH_PASSWORD: ${DEMO_SSH_PASSWORD:-demo}
+      ZBX_HOSTNAME: demo-host-nginx
+      ZBX_SERVER_HOST: zabbix-server
+    depends_on:
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "2203:22"
+      - "8081:80"
+
+  demo-host-mem:
+    build:
+      context: ./demo-host
+    restart: unless-stopped
+    hostname: demo-host-mem
+    environment:
+      DEMO_ROLE: mem
+      DEMO_SSH_USER: ${DEMO_SSH_USER:-demo}
+      DEMO_SSH_PASSWORD: ${DEMO_SSH_PASSWORD:-demo}
+      ZBX_HOSTNAME: demo-host-mem
+      ZBX_SERVER_HOST: zabbix-server
+    depends_on:
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "2204:22"
+
+  demo-host-disk:
+    build:
+      context: ./demo-host
+    restart: unless-stopped
+    hostname: demo-host-disk
+    environment:
+      DEMO_ROLE: disk
+      DEMO_SSH_USER: ${DEMO_SSH_USER:-demo}
+      DEMO_SSH_PASSWORD: ${DEMO_SSH_PASSWORD:-demo}
+      ZBX_HOSTNAME: demo-host-disk
+      ZBX_SERVER_HOST: zabbix-server
+    depends_on:
+      zabbix-server:
+        condition: service_started
+    ports:
+      - "2205:22"
+    tmpfs:
+      - /demo-fill:size=64m
+
+  ai-runner:
+    build:
+      context: .
+      dockerfile: ai-runner/Dockerfile
+    image: zabbix-llm-summary-demo-ai-runner:local
+    entrypoint: ["sh", "-c", "sleep infinity"]
+    restart: unless-stopped
+
+  zabbix-bootstrap:
+    build:
+      context: ./bootstrap
+    restart: "no"
+    depends_on:
+      zabbix-web:
+        condition: service_healthy
+      demo-host-cpu:
+        condition: service_started
+      demo-host-agent:
+        condition: service_started
+      demo-host-nginx:
+        condition: service_started
+      demo-host-mem:
+        condition: service_started
+      demo-host-disk:
+        condition: service_started
+    environment:
+      ZABBIX_URL: http://zabbix-web:8080/api_jsonrpc.php
+      ZABBIX_USER: Admin
+      ZABBIX_PASSWORD: zabbix
+      ZABBIX_HOST_GROUP: Demo LLM Summary
+      ZABBIX_ACTION_NAME: Demo AI Summary
+
+volumes:
+  postgres-data:

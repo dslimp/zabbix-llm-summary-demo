@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+mkdir -p /run/nginx /var/log/demo
+
+if pgrep -x nginx >/dev/null 2>&1; then
+    printf '%s nginx already running\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>/var/log/demo/actions.log
+    exit 0
+fi
+
+tmp_output="$(mktemp)"
+printf '%s nginx start requested\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>/var/log/demo/actions.log
+
+if nginx -t >"${tmp_output}" 2>&1 && nginx >>"${tmp_output}" 2>&1; then
+    printf '%s nginx started\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>/var/log/demo/actions.log
+    rm -f "${tmp_output}"
+    exit 0
+fi
+
+status=$?
+output="$(tr '\n' ' ' <"${tmp_output}" | tr -s ' ')"
+printf '%s nginx failed to start: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "${output}" >>/var/log/demo/actions.log
+cat "${tmp_output}" >>/var/log/demo/nginx.log
+rm -f "${tmp_output}"
+exit "${status}"

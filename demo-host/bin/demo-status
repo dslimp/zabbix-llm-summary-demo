@@ -1,0 +1,59 @@
+#!/bin/sh
+set -eu
+
+role="$(cat /etc/demo-role 2>/dev/null || echo unknown)"
+printf 'role=%s\n' "${role}"
+
+if pgrep -x zabbix_agent2 >/dev/null 2>&1; then
+    echo "zabbix_agent2=running"
+else
+    echo "zabbix_agent2=stopped"
+fi
+
+if [ "${role}" = "cpu" ]; then
+    if [ -s /run/demo-cpu-burn.pids ]; then
+        echo "cpu_burn=running"
+    else
+        echo "cpu_burn=stopped"
+    fi
+fi
+
+if [ "${role}" = "nginx" ]; then
+    if pgrep -x nginx >/dev/null 2>&1; then
+        echo "nginx=running"
+    else
+        echo "nginx=stopped"
+    fi
+
+    nginx_test_output="$(nginx -t 2>&1 || true)"
+    if printf '%s\n' "${nginx_test_output}" | grep -q "test is successful"; then
+        echo "nginx_config=valid"
+    else
+        echo "nginx_config=invalid"
+        nginx_test_line="$(printf '%s\n' "${nginx_test_output}" | tail -n 1 | tr '\n' ' ' | tr -s ' ')"
+        if [ -n "${nginx_test_line}" ]; then
+            printf 'nginx_config_error=%s\n' "${nginx_test_line}"
+        fi
+    fi
+fi
+
+if [ "${role}" = "mem" ]; then
+    if [ -s /run/demo-memory-hog.pid ] && kill -0 "$(cat /run/demo-memory-hog.pid)" 2>/dev/null; then
+        echo "memory_hog=running"
+    else
+        echo "memory_hog=stopped"
+    fi
+    printf 'memory_hog_rss_mb=%s\n' "$(/usr/local/bin/demo-memory-rss)"
+fi
+
+if [ "${role}" = "disk" ]; then
+    if [ -f /demo-fill/demo-fill.bin ]; then
+        echo "demo_fill=present"
+    else
+        echo "demo_fill=absent"
+    fi
+    df -h /demo-fill 2>/dev/null || true
+fi
+
+uptime
+tail -n 20 /var/log/demo/actions.log 2>/dev/null || true

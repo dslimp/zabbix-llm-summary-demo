@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+mkdir -p /etc/nginx/http.d
+cat >/etc/nginx/http.d/default.conf <<'EOF'
+server {
+    listen 80;
+    server_name _;
+
+    location / {
+        return 200 "demo nginx config is broken"
+    }
+}
+EOF
+
+printf '%s nginx config broken intentionally\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" >>/var/log/demo/actions.log
